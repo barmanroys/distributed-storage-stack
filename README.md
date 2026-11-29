@@ -6,8 +6,8 @@ A small, hands-on Kubernetes workshop that wires together **RustFS
 same filesystem.
 
 Here is the finish line. A writer Pod creates a file
-under `/mnt/models`, and a reader Pod can read it, both using standard Posix file interface (not object storage interface). The interesting part 
-is the unerlying connection from `date>/mnt/models/date.txt` in a so called _writer_ pod to `cat /mnt/models/date.txt` a so called _reader_ pod. 
+under `/mnt/models`, and a reader Pod can read it, both using standard Posix filesystem interface (not object storage interface). The interesting part 
+is the underlying connection from `date > /mnt/models/date.txt` in a so-called _writer_ pod to `cat /mnt/models/date.txt` a so-called _reader_ pod. 
 
 > **Scope:** this walkthrough targets a local Minikube environment using
 > a Linux PC and `amd64` node. Other architectures and platforms may need different container
@@ -37,7 +37,7 @@ flowchart TB
 The responsibilities of different components 
 
 -   **RustFS** stores the file data as objects in an S3-compatible
-    bucket (far cheaper and ubiquitous than Posix based storage).
+    bucket (far cheaper and ubiquitous than Posix-based-storage).
 -   **PostgreSQL** manages JuiceFS filesystem metadata.
 -   **JuiceFS** exposes a Posix filesystem abstraction over those two (RustFS+PostgreSQL).
 -   **JuiceFS CSI** connects that filesystem to Kubernetes volumes.
@@ -107,7 +107,7 @@ You'll get the most out of this exercise if you have:
 - Some familiarity with containerised workloads and basic `kubectl` operations.
 - An appreciation of why multiple application instances might need to access the same files, and the challenges around shared read/write access. 
 
-You don't need prior experience with JuiceFS, RustFS, Iceberg-style storage architectures or distributed filesystems. Exploring how these components fit together is precisely the point of the exercise. But what you do need, is a lot of curiosity. 
+You don't need prior experience with JuiceFS, RustFS, Iceberg-style storage architectures or distributed filesystems. Exploring how these components fit together is precisely the point of the exercise. But what you do need is a lot of curiosity. 
 
 
 ## Repository layout
@@ -138,10 +138,10 @@ environment.
 
 ## Technical Infrastructure
 
-What I used (and likely you will need something similar, minor version changes should not cause any issue)
+What I used (and likely you will need something similar, minor version changes should not cause any issues)
 -   A PC running Ubuntu 26.04 
 -   Docker 29.10.0
--   Minikube1.39.0
+-   Minikube 1.39.0
 -   `kubectl` client 1.37.2
 -   Helm 4.3.2 
 -   A Kubernetes context pointing at the Minikube cluster
@@ -158,7 +158,7 @@ Check the node architecture:
 kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.nodeInfo.architecture}{"\n"}{end}' # Should report amd64 architecture 
 ```
 If the above command reports something else, stop here and check that the images used by your
-manifests and the JuiceFS CSI components support that architecture. If it is all good, you may fire up the dashboard by `minikube dashboard` for ease of pod management and log visualisation. 
+manifests and the JuiceFS CSI components support that architecture. If everything looks good, you may fire up the dashboard by `minikube dashboard` for ease of pod management and log visualisation. 
 
 ## Step 1 --- Bring up the backends
 
@@ -185,7 +185,7 @@ mean the backing service is already accepting connections.
 
 ### Optional: open the management interfaces locally
 
-In separate terminals, try to run the followings for easy to use local interfaces 
+In separate terminals, try to run the following commands for easy to use local interfaces 
 
 ``` bash
 kubectl --namespace object-storage port-forward svc/rustfs 9001:9001 # RustFS Web Console, create a bucket called `juice-fs-bucket` here 
@@ -206,14 +206,14 @@ Add the JuiceFS Helm repository and install the CSI driver:
 helm repo add juicefs https://juicedata.github.io/charts/ && helm repo update
 helm upgrade --install juicefs-csi-driver juicefs/juicefs-csi-driver --namespace kube-system --create-namespace && sleep 5m # Give the containers time to fire up 
 ```
-Now is a good time to go grab a coffee, or respond to the unanswered email. After you are back, check 
+Now is a good time to grab a coffee, or respond to the unanswered email. After you are back, check 
 ``` bash
 kubectl get pods --namespace kube-system # Expected output should show the juicefs csi controller, dashboard and node running 
 kubectl get csidrivers # Expected output should show csi.juicefs.com as a driver 
 ```
 For background on how the driver integrates with Kubernetes, see the [JuiceFS CSI documentation](https://juicefs.com/docs/csi/introduction/).
 ### Caveat 
-CSI driver is something that requires admin privilege for the entire cluster, and it crosses specific namespace boundaries. So in a multi-tentant environment with strict RBAC tied to a namespace, you may need to sort out the required privileges. 
+CSI driver is something that requires admin privilege for the entire cluster, and it crosses specific namespace boundaries. So in a multi-tenant environment with strict RBAC tied to a namespace, you may need to sort out the required privileges. 
 
 ## Step 3 --- Configure and format the JuiceFS filesystem
 
@@ -282,7 +282,7 @@ the same JuiceFS filesystem.
 Apply the test Pods and wait for them to reach a _Running_ state.
 
 ``` bash
-kubectl apply --filename juice/test-pods.yaml # Both pods are long living and kept alive for shell execution by user 
+kubectl apply --filename juice/test-pods.yaml # Both pods are long-lived and kept alive for shell execution by user 
 kubectl get pods --namespace object-storage && sleep 2m # Wait until the reader and writer pods are Running 
 ```
 
@@ -292,7 +292,7 @@ The manifest should define two Pods that both mount the same PVC at
 
 ## Step 6 --- Prove that the filesystem is shared
 
-If you can access the cluster's dashboard, you can easily `exec` into the pods, and navigate to the respective directories for testing. In the absence of a dashboard, try the followings. 
+If you can access the cluster's dashboard, you can easily `exec` into the pods, and navigate to the respective directories for testing. In the absence of a dashboard, try the following commands. 
 
 Open a shell in the writer Pod:
 
@@ -320,7 +320,7 @@ cat /mnt/models/date.txt
 ```
 
 If the reader prints the timestamp written by the writer, both Pods are
-seeing the same mounted filesystem. That is it. It is deceptively, and annoyingly simple, but shows the capability we need to orchestrate any workload that requires this feature. 
+seeing the same mounted filesystem. That is it. It is deceptively and annoyingly simple, but shows the capability we need to orchestrate any workload that requires this feature. 
 
 You can also try creating a file from the reader and reading it from the
 writer.
@@ -404,7 +404,7 @@ time dd if=test-500mb.bin of=/dev/null bs=1M status=progress
 ```
 
 ### Comparison
-So, here are the numbers, and the difference is, shall we say, catastrophic? I am merely a humble application-level architect, not a storage performance engineer. Those who make a living squeezing the last few bits of throughput out of hardware can probably get much more out of this set up. 
+So, here are the numbers, and the difference is, shall we say, catastrophic? I am merely a humble application-level architect, not a storage performance engineer. Those who make a living squeezing the last few bits of throughput out of hardware can probably get much more out of this setup. 
 
 | Benchmark | Kubernetes Pod (PVC) | Local Ubuntu 26.04 | 
 |---|---:|---:
